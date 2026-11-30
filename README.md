@@ -1,94 +1,178 @@
-# Credential Register
+# Certificate Register
 
-A small FastAPI service that my GitHub repo of certificate PDFs into:
+A small FastAPI service that presents my professional certificates as:
 
-- A **REST API** (`/api/certificates`, `/api/certificates/{id}`, `/api/certificates/{id}/pdf`, `/api/certificates/{id}/thumbnail`)
-- A **recruiter-friendly HTML page** at `/` — a filterable "credential register" with auto-generated thumbnails of each certificate's first page.
+- a **recruiter-friendly web page** with PDF previews, categories and skills
+- a **REST API** for the same data
 
-Auto-generated interactive API docs are available at `/docs`.
+Live deployment: **https://certificates-x0ln.onrender.com**
 
-## 1. Install dependencies
+Access is private. The site only opens for people who have the personal link I sent them.
 
-```bash
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+---
+
+## For recruiters
+
+You received a link that looks like this:
+
+```
+https://certificates-x0ln.onrender.com/?token=...
 ```
 
-## 2. Pull your certificates from GitHub
+1. **Click the link.** There is nothing to log in to and nothing to type.
+2. **Wait a moment on the first click.** The site runs on a free hosting plan that goes to sleep when idle, so the first load can take 30 to 60 seconds. If the page looks blank, give it a minute and refresh once.
+3. **Browse the register.** Each card shows a preview of the certificate, the issuer, the date and the skills it covers. Use the category buttons at the top to filter.
+4. **Click a card** to open the original PDF in a new browser tab. It opens for reading, so there is nothing to download.
+5. **Coming back later:** on the same browser you can reopen the plain address (`https://certificates-x0ln.onrender.com`) for 30 days. On a different device or browser, use the original link again.
 
-This downloads every PDF from your repo into `./certificates` and scaffolds
-an entry for each new file in `metadata.json`.
+If you see *"This certificate register is private"*, the link was incomplete. Please use the full link from my message, including everything after the `?`. If it still fails, contact me and I will send a fresh one.
 
-```bash
-python scripts/sync_repo.py --repo yourname/your-certs-repo
-```
+---
 
-Options:
-- `--path certs/` — if your PDFs live in a subfolder of the repo
-- `--token ghp_xxx` — needed for private repos (a [fine-grained PAT](https://github.com/settings/personal-access-tokens) with read-only Contents access is enough)
+## REST API
 
-Re-run this any time you add new certificates to the repo — it only downloads
-files it doesn't already have, and won't overwrite metadata you've already filled in.
+Interactive documentation is available at `/docs` (Swagger UI) once you have access.
 
-## 3. Fill in the details
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | The recruiter-facing HTML page |
+| GET | `/api/certificates` | List all certificates (newest first). Optional filter: `?category=Cloud` |
+| GET | `/api/certificates/{id}` | Details for one certificate |
+| GET | `/api/certificates/{id}/pdf` | The original PDF, displayed inline in the browser |
+| GET | `/api/certificates/{id}/thumbnail` | PNG preview of the PDF's first page |
+| GET | `/api/categories` | List of categories |
 
-Open `metadata.json`. For each new entry, replace the `TODO` placeholders:
+### Certificate object
 
 ```json
 {
-  "id": "aws-solutions-architect",
-  "title": "AWS Certified Solutions Architect – Associate",
-  "issuer": "Amazon Web Services",
-  "date": "2025-03",
-  "category": "Cloud",
-  "filename": "aws-solutions-architect.pdf",
-  "credential_id": "AWS-123456",
-  "credential_url": "https://www.credly.com/badges/...",
-  "skills": ["AWS", "Cloud Architecture", "IAM"]
+  "id": "sql-bootcamp",
+  "title": "SQL Bootcamp Certification",
+  "issuer": "Example Academy",
+  "date": "2024-06",
+  "category": "Data",
+  "filename": "SQL Bootcamp Certification.pdf",
+  "credential_id": null,
+  "credential_url": null,
+  "skills": ["SQL", "Databases"]
 }
 ```
 
-- `category` powers the filter pills on the page (e.g. "Cloud", "Security", "Data").
-- If `credential_id` or `credential_url` is set, the card shows a "Verified" seal.
-- Entries are shown newest-first by `date`.
+### Calling the API
 
-## 4. Run it
+Every request needs the access token. In a browser, the personal link takes care of this by setting a cookie. For scripts and tools such as `curl`, send the cookie yourself:
 
 ```bash
-uvicorn app.main:app --reload
+curl -H "Cookie: cv_access=YOUR_TOKEN" \
+  "https://certificates-x0ln.onrender.com/api/certificates"
+
+curl -H "Cookie: cv_access=YOUR_TOKEN" \
+  "https://certificates-x0ln.onrender.com/api/certificates?category=Data"
 ```
 
-Visit **http://localhost:8000** for the recruiter view, or **http://localhost:8000/docs** for the API.
+Requests without a valid token receive `403 Forbidden`.
 
-## Sharing it with a recruiter
+---
 
-For a quick share without deploying anywhere, run the app and tunnel it:
+## How access works
+
+- The server reads a secret from the `ACCESS_TOKEN` environment variable.
+- A request is allowed if it carries `?token=<secret>` in the URL, or the `cv_access` cookie that the server sets after the first valid visit (valid for 30 days).
+- After the first valid visit the server redirects to the clean address, so the token does not stay in the address bar.
+- If `ACCESS_TOKEN` is not set, the gate is off and the site is public.
+
+**The token never lives in this repository.** It is set only as an environment variable on the host. To cut off every existing link, change `ACCESS_TOKEN` on the host and send the new link to the people who should keep access.
+
+> Note: this repository is public, so the PDF files in `certificates/` can be downloaded directly from GitHub. The token only protects the running website, not the repo.
+
+---
+
+## Run it locally
+
+Requirements: Python 3.10 or newer. On Windows, use Git Bash.
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-# in another terminal:
-npx localtunnel --port 8000        # or: ssh -R 80:localhost:8000 serveo.net
+git clone <this-repo-url> Certificates
+cd Certificates
+python -m venv venv
+source venv/Scripts/activate        # macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+
+export ACCESS_TOKEN="choose-a-token"
+uvicorn app.main:app
 ```
 
-For something more permanent, this same app deploys as-is to Render, Railway,
-Fly.io, or a small VPS — just make sure `certificates/`, `thumbnails/`, and
-`metadata.json` are included (or regenerated via `sync_repo.py` on deploy).
+Open `http://localhost:8000/?token=choose-a-token`.
+
+Tips:
+
+- Stop the server with `Ctrl+C` rather than closing the terminal, otherwise a background process can keep port 8000 busy and answer requests with an old configuration.
+- Use `--reload` only while editing code.
+- Generate a strong token with:
+  ```bash
+  python -c "import secrets; print(secrets.token_urlsafe(16))"
+  ```
+
+---
+
+## Add a new certificate
+
+1. Put the PDF in the `certificates/` folder.
+2. Add an entry to `metadata.json`:
+
+   ```json
+   {
+     "id": "unique-short-name",
+     "title": "Certificate Title",
+     "issuer": "Issuer Name",
+     "date": "2026-11",
+     "category": "Cloud",
+     "filename": "Exact File Name.pdf",
+     "credential_id": null,
+     "credential_url": null,
+     "skills": ["Skill 1", "Skill 2"]
+   }
+   ```
+
+   - `id` must be unique.
+   - `filename` must match the PDF name exactly, including spaces and capitals.
+   - Separate entries with commas, with no comma after the last one.
+   - If `credential_id` or `credential_url` is set, the card shows a "Verified" badge.
+
+3. Commit and push. Render redeploys automatically.
+
+---
+
+## Deploy on Render
+
+1. Create a **Web Service** on [render.com](https://render.com) and connect this GitHub repo.
+2. Settings:
+   - **Build command:** `pip install -r requirements.txt`
+   - **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - **Instance type:** Free
+3. Under **Environment**, add `ACCESS_TOKEN` with a long random value.
+4. Deploy, then check in a private browser window:
+   - `https://<your-service>.onrender.com/` shows the "private" message
+   - `https://<your-service>.onrender.com/?token=<your-token>` shows the register
+5. Send recruiters the second link.
+
+Free services sleep after about 15 minutes without traffic. Open the link yourself a few minutes before sending it so it is awake when they click.
+
+---
 
 ## Project layout
 
 ```
 app/
-  main.py          FastAPI app: REST endpoints + HTML view
+  main.py          API endpoints and HTML view
   models.py        Certificate data model
-  thumbnails.py    Renders PDF first page -> PNG, cached
+  security.py      Token gate middleware
+  thumbnails.py    PDF first page to PNG preview (cached)
 templates/
-  index.html       Recruiter-facing page (Jinja2)
+  index.html       Recruiter-facing page
 static/
-  style.css        "Credential register" visual design
-scripts/
-  sync_repo.py     Pulls PDFs from your GitHub repo, scaffolds metadata.json
-certificates/      Your PDF files (populated by sync_repo.py)
-thumbnails/         Auto-generated page-1 PNGs (gitignore this)
-metadata.json      One entry per certificate — the only file you hand-edit
+  style.css        Page styling
+certificates/      The PDF files
+metadata.json      Details for each certificate
+requirements.txt   Python dependencies
 ```
