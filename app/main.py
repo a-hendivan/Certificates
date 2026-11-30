@@ -91,6 +91,7 @@ def view_register(request: Request):
     certs = load_certificates()
     categories = sorted({c.category for c in certs})
     return templates.TemplateResponse(
+        request,
         "index.html",
-        {"request": request, "certificates": certs, "categories": categories},
+        {"certificates": certs, "categories": categories},
     )
