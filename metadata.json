@@ -1,5 +1,17 @@
 [
   {
+    "id": "mathematics&statisticsucy_2019",
+    "title": "BSc Mathematics&Statiscics UCY",
+    "issuer": "University of Cyprus",
+    "date": "2019-06",
+    "category": "Academic Degree",
+    "filename": "BSc Mathematics&Statiscics UCY.pdf",
+    "credential_id": null,
+    "credential_url": null,
+    "skills": ["Statistics","Numerical Analysis","Matplot","Theory of Numbers","Real Analysis"]
+  },
+
+  {
     "id": "py_2020",
     "title": "Learning Python 2020",
     "issuer": "Linked-in Learning",
